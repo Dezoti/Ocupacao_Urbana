@@ -1,7 +1,7 @@
 # Databricks notebook source
 # MAGIC %md
 # MAGIC # 00 · Setup
-# MAGIC Cria schemas (bronze/silver/gold) e o volume de aterrissagem de arquivos.
+# MAGIC Cria schemas (bronze/silver/gold e monitoramento das AI Functions) e o volume de aterrissagem de arquivos.
 # MAGIC O catálogo precisa existir e o usuário/service principal precisa de `USE CATALOG` e `CREATE SCHEMA`.
 
 # COMMAND ----------
@@ -11,7 +11,7 @@ catalog = dbutils.widgets.get("catalog")
 
 # COMMAND ----------
 
-for schema in ("bronze", "silver", "gold"):
+for schema in ("bronze", "silver", "gold", "monitoramento"):
     spark.sql(f"CREATE SCHEMA IF NOT EXISTS `{catalog}`.{schema}")
 
 # Volume onde o CSV do CadÚnico/Observatório é depositado manualmente

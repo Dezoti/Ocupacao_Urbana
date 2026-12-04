@@ -13,7 +13,7 @@ testpaths = ["tests"]
 
 [tool.ruff]
 line-length = 100
-extend-exclude = ["src/bronze", "src/silver", "src/gold", "src/00_setup.py"]  # notebooks
+extend-exclude = ["src/bronze", "src/silver", "src/gold", "src/ia", "src/00_setup.py"]  # notebooks
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B"]
