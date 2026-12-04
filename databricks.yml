@@ -11,6 +11,11 @@ variables:
   municipio_codigo:
     description: Código IBGE do município (7 dígitos). Itajaí-SC = 4208203
     default: "4208203"
+  modelo_ia:
+    description: >-
+      Modelo usado pelo ai_query na nota analítica. Confira os nomes com
+      `databricks serving-endpoints list` (workspaces no Unity Gateway usam system.ai.<modelo>)
+    default: databricks-meta-llama-3-3-70b-instruct
   warehouse_id:
     description: ID do SQL warehouse que executa as consultas do dashboard (databricks warehouses list)
 

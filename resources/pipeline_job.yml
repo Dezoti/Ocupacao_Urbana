@@ -19,6 +19,11 @@ resources:
           default: ${var.catalog}
         - name: municipio_codigo
           default: ${var.municipio_codigo}
+        - name: modelo_ia
+          default: ${var.modelo_ia}
+        # Máximo de tabelas do catálogo IBGE classificadas por execução (controle de custo)
+        - name: ia_limite_linhas
+          default: "300"
 
       tasks:
         - task_key: setup
@@ -64,3 +69,24 @@ resources:
             notebook_path: ../src/gold/01_indicadores.py
             base_parameters:
               catalog: "{{job.parameters.catalog}}"
+
+        # --- AI Functions (cada task grava em monitoramento.ia_execucoes) ---
+        - task_key: ia_classificar_catalogo
+          depends_on: [{ task_key: setup }]
+          notebook_task:
+            notebook_path: ../src/ia/01_classificar_catalogo_ibge.py
+            base_parameters:
+              catalog: "{{job.parameters.catalog}}"
+              limite_linhas: "{{job.parameters.ia_limite_linhas}}"
+              limite_taxa_erro: "0.1"
+              execucao_id: "{{job.run_id}}"
+
+        - task_key: ia_nota_analitica
+          depends_on: [{ task_key: gold_indicadores }]
+          notebook_task:
+            notebook_path: ../src/ia/02_nota_analitica.py
+            base_parameters:
+              catalog: "{{job.parameters.catalog}}"
+              modelo_ia: "{{job.parameters.modelo_ia}}"
+              limite_taxa_erro: "0.0"
+              execucao_id: "{{job.run_id}}"

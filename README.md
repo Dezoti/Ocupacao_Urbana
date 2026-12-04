@@ -7,6 +7,9 @@ com a população em situação de rua (CadÚnico). Recorte inicial: **Itajaí-S
 API IBGE ──(script local)──► JSON no Volume ──► bronze.ibge_domicilios_raw ──► silver.domicilios_censo ──┐
                                                                        ├─► gold.* ─► Dashboard
 CSV CadÚnico ──► bronze.cadunico_pop_rua_raw ──► silver.pop_rua ───────┘
+                                                                       └─► ai_query ─► gold.nota_analitica_ia
+catalogo_censo.txt ──► ai_classify ──► silver.catalogo_ibge_classificado
+                         (as duas etapas de IA registram métricas em monitoramento.ia_execucoes)
 ```
 
 ## Estrutura
@@ -17,7 +20,8 @@ resources/dashboard.yml   dashboard como recurso do bundle
 src/ocupacao/             código Python testável (cliente e parser da API)
 scripts/baixar_ibge.py    baixa os dados do IBGE na sua máquina (a Free Edition bloqueia a API)
 src/{bronze,silver,gold}/ notebooks do pipeline
-dashboards/                dashboard (JSON do Lakeview) e consultas para teste
+src/ia/                   notebooks com AI Functions (ai_classify, ai_query)
+dashboards/                dashboard (JSON do Lakeview), consultas para teste e monitoramento_ia.sql
 tests/                    pytest
 docs/                     dicionário de dados e limitações
 ```
@@ -36,6 +40,26 @@ docs/                     dicionário de dados e limitações
 6. **Dashboard:** teste as consultas de `dashboards/queries.sql` no editor SQL. O dashboard é um recurso do bundle (`resources/dashboard.yml`, a partir de `dashboards/ocupacao_itajai.lvdash.json`) e é criado e publicado no `databricks bundle deploy -t free`.
    O warehouse fica na variável `warehouse_id` (`databricks warehouses list` mostra o ID; ajuste em `databricks.yml`).
    Para editar: altere o dashboard no workspace, rode `databricks bundle generate dashboard --existing-id <ID> --resource ocupacao_itajai --dashboard-dir dashboards --force` (ou edite o JSON) e faça um novo deploy.
+
+## AI Functions
+Duas tasks do job usam as [AI Functions](https://docs.databricks.com/large-language-models/ai-functions) do Databricks:
+
+| Task | Função | O que faz | Saída |
+|---|---|---|---|
+| `ia_classificar_catalogo` | `ai_classify` | Classifica as tabelas SIDRA de `catalogo_censo.txt` por tema (moradia, vulnerabilidade, território urbano...) para achar fontes novas. Incremental: até `ia_limite_linhas` tabelas por execução (padrão 300, só do Censo Demográfico). | `silver.catalogo_ibge_classificado` |
+| `ia_nota_analitica` | `ai_query` | Redige uma nota curta por município a partir da gold, com resposta em JSON validada (resumo, tendência, alertas). | `gold.nota_analitica_ia` |
+
+**Modelo do `ai_query`:** variável `modelo_ia` do bundle. Confira os nomes disponíveis no workspace antes do primeiro deploy:
+`databricks serving-endpoints list -o json | jq -r '.[] | select(.name|startswith("databricks-")) | .name'`.
+Em workspaces migrados para o Unity Gateway, o nome é `system.ai.<modelo>` (sem o prefixo `databricks-`).
+
+**Monitoramento básico:**
+- Cada execução grava uma linha em `monitoramento.ia_execucoes` (volume, erros, duração, tokens estimados, status).
+- Erros por linha não derrubam a consulta (`failOnError => false` no `ai_query`, `error_message` no `ai_classify`); ficam nas tabelas `monitoramento.*_lote`.
+- Se a taxa de erro passar do limite (10% na classificação, 0% na nota), a task falha depois de gravar o registro e o job manda o e-mail de falha.
+- Consultas prontas em `dashboards/monitoramento_ia.sql`, incluindo o custo real em `system.billing.usage` (se as system tables estiverem liberadas).
+
+**Custo:** cada linha é uma chamada ao modelo. Os resultados são gravados em tabela uma vez e só as linhas novas ou com erro são reprocessadas.
 
 ## Desenvolvimento
 ```bash
@@ -59,6 +83,7 @@ O workflow `.github/workflows/deploy.yml` só roda sob demanda (`workflow_dispat
 - [ ] Agendamento do job (depende da Free Edition)
 - [ ] Fonte mais recente de população em situação de rua (a série vai só até 2021)
 - [ ] Outros municípios
+- [x] AI Functions (`ai_classify`, `ai_query`) com monitoramento, executadas no workspace
 
 ## Limitações
 - A série de população em situação de rua termina em 2021 e subestima a realidade; o Censo 2022 é de outro ano (ver `defasagem_anos` na tabela `gold.indicadores_municipio`).
